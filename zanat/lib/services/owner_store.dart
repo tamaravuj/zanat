@@ -1,97 +1,77 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/day_schedule.dart';
 import '../models/service_item.dart';
-import 'mock_data.dart';
+import '../models/shop.dart';
+import 'catalog_store.dart';
+import 'user_store.dart';
 
-class DaySchedule {
-  final String name;
-  bool open;
-  int openMin;
-  int closeMin;
-  DaySchedule(this.name, this.open, this.openMin, this.closeMin);
-}
+// Da ekrani koji importuju samo owner_store i dalje vide DaySchedule.
+export '../models/day_schedule.dart';
 
 class OwnerStore extends ChangeNotifier {
-  OwnerStore._();
+  OwnerStore._() {
+    CatalogStore.instance.addListener(notifyListeners);
+    UserStore.instance.addListener(notifyListeners);
+  }
   static final OwnerStore instance = OwnerStore._();
 
-  /// Radnja koju "poseduje" demo vlasnik.
-  static const String ownerShopId = 's1';
-  final String ownerName = 'Marija';
+  /// ID radnje vlasnika (polje shopId u njegovom dokumentu u users).
+  static String get ownerShopId => UserStore.instance.shopId ?? '';
 
-  String shopName = MockData.shopById(ownerShopId).name;
-  String description = MockData.shopById(ownerShopId).description;
-  String address = MockData.shopById(ownerShopId).address;
+  String get ownerName => UserStore.instance.firstName;
 
-  final List<ServiceItem> _services = List.of(
-    MockData.servicesFor(ownerShopId),
-  );
+  Shop get _shop => CatalogStore.instance.shopById(ownerShopId);
 
-  final List<DaySchedule> schedule = [
-    DaySchedule('Ponedeljak', true, 9 * 60, 19 * 60),
-    DaySchedule('Utorak', true, 9 * 60, 19 * 60),
-    DaySchedule('Sreda', true, 9 * 60, 19 * 60),
-    DaySchedule('Četvrtak', true, 9 * 60, 19 * 60),
-    DaySchedule('Petak', true, 9 * 60, 19 * 60),
-    DaySchedule('Subota', true, 10 * 60, 15 * 60),
-    DaySchedule('Nedelja', false, 9 * 60, 17 * 60),
-  ];
+  String get shopName => _shop.name;
+  String get description => _shop.description;
+  String get address => _shop.address;
 
-  List<ServiceItem> get services => List.unmodifiable(_services);
+  List<DaySchedule> get schedule =>
+      CatalogStore.instance.scheduleFor(ownerShopId);
+
+  List<ServiceItem> get services =>
+      CatalogStore.instance.servicesFor(ownerShopId);
 
   List<ServiceItem> servicesFor(String shopId) =>
-      shopId == ownerShopId ? services : MockData.servicesFor(shopId);
+      CatalogStore.instance.servicesFor(shopId);
 
-  /// Radno vreme u minutama od ponoći, ili null ako radnja ne radi tog dana.
-  (int, int)? hoursFor(String shopId, DateTime day) {
-    if (shopId == ownerShopId) {
-      final d = schedule[day.weekday - 1];
-      return d.open ? (d.openMin, d.closeMin) : null;
-    }
-    switch (day.weekday) {
-      case DateTime.sunday:
-        return null;
-      case DateTime.saturday:
-        return (10 * 60, 14 * 60);
-      default:
-        return (9 * 60, 17 * 60);
-    }
+  (int, int)? hoursFor(String shopId, DateTime day) =>
+      CatalogStore.instance.hoursFor(shopId, day);
+
+  /// Poziva se posle izmene rasporeda (ekran menja objekte u mestu).
+  void changed() {
+    CatalogStore.instance.saveSchedule(ownerShopId);
+    notifyListeners();
   }
-
-  void changed() => notifyListeners();
 
   void updateInfo({
     required String name,
     required String description,
     required String address,
   }) {
-    shopName = name;
-    this.description = description;
-    this.address = address;
-    notifyListeners();
+    CatalogStore.instance.updateShopInfo(
+      ownerShopId,
+      name: name,
+      description: description,
+      address: address,
+    );
   }
 
   void addService(String name, int price, int minutes) {
-    _services.add(
+    CatalogStore.instance.saveService(
       ServiceItem(
-        id: 'sv_${DateTime.now().microsecondsSinceEpoch}',
+        id: CatalogStore.instance.newServiceId(),
         shopId: ownerShopId,
         name: name,
         price: price,
         durationMinutes: minutes,
       ),
     );
-    notifyListeners();
   }
 
-  void updateService(ServiceItem item) {
-    final i = _services.indexWhere((s) => s.id == item.id);
-    if (i != -1) _services[i] = item;
-    notifyListeners();
-  }
+  void updateService(ServiceItem item) =>
+      CatalogStore.instance.saveService(item);
 
-  void removeService(String id) {
-    _services.removeWhere((s) => s.id == id);
-    notifyListeners();
-  }
+  void removeService(String id) => CatalogStore.instance.deleteService(id);
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:zanat/models/shop.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/category_ui.dart';
 import '../../navigation/app_routes.dart';
 import '../../services/mock_data.dart';
 import '../../services/owner_store.dart';

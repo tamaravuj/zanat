@@ -3,12 +3,43 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../navigation/app_routes.dart';
+import '../services/app_session.dart';
+import '../services/auth_service.dart';
 import '../services/review_store.dart';
 import '../services/user_store.dart';
 import '../widgets/menu_tile.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _logout(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Odjava'),
+        content: const Text('Da li sigurno želiš da se odjaviš?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Ne'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Odjavi se',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    await AppSession.stop(); // prvo ugasi listenere
+    await AuthService.signOut();
+    if (!context.mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,25 +139,25 @@ class ProfileScreen extends StatelessWidget {
                     title: 'Pomoć i podrška',
                     onTap: () => Navigator.pushNamed(context, AppRoutes.help),
                   ),
-                  MenuTile(
-                    icon: Icons.work_outline,
-                    title: 'Pređi na poslovni nalog',
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.owner),
-                  ),
-                  MenuTile(
-                    icon: Icons.admin_panel_settings_outlined,
-                    title: 'Admin panel (demo)',
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.admin),
-                  ),
+                  if (u.isOwner)
+                    MenuTile(
+                      icon: Icons.work_outline,
+                      title: 'Pređi na poslovni nalog',
+                      onTap: () =>
+                          Navigator.pushNamed(context, AppRoutes.owner),
+                    ),
+                  if (u.isAdmin)
+                    MenuTile(
+                      icon: Icons.admin_panel_settings_outlined,
+                      title: 'Admin panel',
+                      onTap: () =>
+                          Navigator.pushNamed(context, AppRoutes.admin),
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
               TextButton.icon(
-                onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  AppRoutes.login,
-                  (_) => false,
-                ),
+                onPressed: () => _logout(context),
                 icon: const Icon(Icons.logout, color: AppColors.error),
                 label: const Text(
                   'Odjavi se',

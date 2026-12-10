@@ -79,6 +79,7 @@ class Shop {
     'workingHours': workingHours,
     'imageUrl': imageUrl,
     'priceFrom': priceFrom,
+    'distanceKm': distanceKm,
     'rating': rating,
     'reviewCount': reviewCount,
   };
@@ -98,6 +99,7 @@ class Shop {
     workingHours: map['workingHours'] ?? '',
     imageUrl: map['imageUrl'] ?? '',
     priceFrom: map['priceFrom'] ?? 0,
+    distanceKm: (map['distanceKm'] ?? 0).toDouble(),
     rating: (map['rating'] ?? 0).toDouble(),
     reviewCount: map['reviewCount'] ?? 0,
   );

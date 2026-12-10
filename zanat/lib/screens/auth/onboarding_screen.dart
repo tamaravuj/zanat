@@ -168,7 +168,7 @@ class OnboardingScreen extends StatelessWidget {
                       child: TextButton(
                         onPressed: () => Navigator.pushReplacementNamed(
                           context,
-                          AppRoutes.shell,
+                          AppRoutes.login,
                         ),
                         child: const Text(
                           'Preskoči',

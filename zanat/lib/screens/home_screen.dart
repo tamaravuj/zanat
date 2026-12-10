@@ -159,7 +159,7 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (featured != null) ...[
+            ...[
               const SectionTitle(title: 'Preporučeno za tebe'),
               _FeaturedShopBanner(
                 shop: featured,

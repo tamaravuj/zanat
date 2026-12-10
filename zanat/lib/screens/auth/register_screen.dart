@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/dialogs.dart';
 import '../../navigation/app_routes.dart';
+import '../../services/app_session.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/auth_layout.dart';
 import '../../widgets/primary_button.dart';
@@ -19,6 +22,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -29,10 +33,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    // TODO(commit 16): AuthService.register(...)
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.shell, (_) => false);
+    FocusScope.of(context).unfocus();
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.register(
+        fullName: _name.text.trim(),
+        email: _email.text.trim(),
+        phone: _phone.text.trim(),
+        password: _password.text.trim(),
+      );
+      await AppSession.start();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nalog je uspešno kreiran.')),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.shell, (_) => false);
+    } catch (e) {
+      if (!mounted) return;
+      await showErrorDialog(context, AuthService.friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -101,9 +124,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             const SizedBox(height: 25),
             PrimaryButton(
-              label: 'Kreiraj nalog',
-              icon: Icons.arrow_forward,
-              onPressed: _submit,
+              label: _isLoading ? 'Kreiranje naloga...' : 'Kreiraj nalog',
+              icon: _isLoading ? null : Icons.arrow_forward,
+              onPressed: _isLoading ? null : _submit,
             ),
           ],
         ),

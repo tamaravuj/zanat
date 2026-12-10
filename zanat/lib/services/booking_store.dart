@@ -1,11 +1,13 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/utils/formatters.dart';
 import '../models/booking.dart';
 import '../models/service_item.dart';
 import '../models/shop.dart';
-import 'mock_data.dart';
-import 'owner_store.dart';
+import 'catalog_store.dart';
 import 'user_store.dart';
 
 class TimeSlot {
@@ -14,14 +16,48 @@ class TimeSlot {
   const TimeSlot(this.time, this.available);
 }
 
+/// Rezervacije iz kolekcije bookings (uživo).
 class BookingStore extends ChangeNotifier {
-  BookingStore._() {
-    _seed();
-  }
+  BookingStore._();
   static final BookingStore instance = BookingStore._();
 
-  final List<Booking> _bookings = [];
-  int _counter = 100;
+  List<Booking> _bookings = [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
+
+  CollectionReference<Map<String, dynamic>> get _col =>
+      FirebaseFirestore.instance.collection('bookings');
+
+  Future<void> start() async {
+    await _sub?.cancel();
+    final ready = Completer<void>();
+    _sub = _col.snapshots().listen(
+      (snap) {
+        final list = <Booking>[];
+        for (final d in snap.docs) {
+          try {
+            list.add(Booking.fromMap(d.id, d.data()));
+          } catch (e) {
+            debugPrint('Preskačem loš termin ${d.id}: $e');
+          }
+        }
+        _bookings = list;
+        notifyListeners();
+        if (!ready.isCompleted) ready.complete();
+      },
+      onError: (Object e) {
+        debugPrint('bookings listener: $e');
+        if (!ready.isCompleted) ready.complete();
+      },
+    );
+    await ready.future;
+  }
+
+  Future<void> stop() async {
+    await _sub?.cancel();
+    _sub = null;
+    _bookings = [];
+    notifyListeners();
+  }
 
   List<Booking> get all => List.unmodifiable(_bookings);
 
@@ -38,8 +74,9 @@ class BookingStore extends ChangeNotifier {
     return null;
   }
 
-  String _code(DateTime dt, int n) =>
-      'ZAN-${pad2(dt.year % 100)}${pad2(dt.month)}${pad2(dt.day)}-$n';
+  String _code(DateTime dt, String id) =>
+      'ZAN-${pad2(dt.year % 100)}${pad2(dt.month)}${pad2(dt.day)}-'
+      '${id.substring(0, 4).toUpperCase()}';
 
   Booking create({
     required Shop shop,
@@ -47,9 +84,9 @@ class BookingStore extends ChangeNotifier {
     required DateTime dateTime,
     String note = '',
   }) {
-    final n = ++_counter;
+    final ref = _col.doc(); // ID se dobija odmah, bez čekanja na mrežu
     final b = Booking(
-      id: 'b$n',
+      id: ref.id,
       userId: UserStore.uid,
       customerName: UserStore.instance.fullName,
       shopId: shop.id,
@@ -63,11 +100,14 @@ class BookingStore extends ChangeNotifier {
       durationMinutes: service.durationMinutes,
       price: service.price,
       note: note,
-      code: _code(dateTime, n),
+      code: _code(dateTime, ref.id),
       status: BookingStatus.upcoming,
     );
     _bookings.add(b);
     notifyListeners();
+    ref.set(b.toMap()).catchError((Object e) {
+      debugPrint('Upis termina nije uspeo: $e');
+    });
     return b;
   }
 
@@ -76,14 +116,17 @@ class BookingStore extends ChangeNotifier {
     if (i == -1) return;
     _bookings[i] = _bookings[i].copyWith(status: status);
     notifyListeners();
+    _col.doc(id).update({'status': status.name}).catchError((Object e) {
+      debugPrint('Promena statusa nije uspela: $e');
+    });
   }
 
   bool isDayBookable(String shopId, DateTime day) =>
-      OwnerStore.instance.hoursFor(shopId, day) != null;
+      CatalogStore.instance.hoursFor(shopId, day) != null;
 
   /// Termini na pola sata; zauzeti i prošli su označeni kao nedostupni.
   List<TimeSlot> slotsFor(Shop shop, ServiceItem service, DateTime day) {
-    final hours = OwnerStore.instance.hoursFor(shop.id, day);
+    final hours = CatalogStore.instance.hoursFor(shop.id, day);
     if (hours == null) return [];
     final (open, close) = hours;
     final now = DateTime.now();
@@ -104,121 +147,5 @@ class BookingStore extends ChangeNotifier {
       slots.add(TimeSlot(start, !overlaps && start.isAfter(now)));
     }
     return slots;
-  }
-
-  void _seed() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    Booking mk(
-      String uid,
-      String customer,
-      String shopId,
-      String svcId,
-      DateTime dt,
-      BookingStatus st,
-    ) {
-      final shop = MockData.shopById(shopId);
-      final svc = MockData.services.firstWhere((s) => s.id == svcId);
-      final n = ++_counter;
-      return Booking(
-        id: 'b$n',
-        userId: uid,
-        customerName: customer,
-        shopId: shopId,
-        shopName: shop.name,
-        shopImageUrl: shop.imageUrl,
-        shopAddress: shop.address,
-        category: shop.category,
-        serviceId: svcId,
-        serviceName: svc.name,
-        dateTime: dt,
-        durationMinutes: svc.durationMinutes,
-        price: svc.price,
-        code: _code(dt, n),
-        status: st,
-      );
-    }
-
-    DateTime at(int dayOffset, int h, int m) => today
-        .add(Duration(days: dayOffset))
-        .add(Duration(hours: h, minutes: m));
-
-    _bookings.addAll([
-      // Termini prijavljenog korisnika
-      mk(
-        UserStore.uid,
-        'Ana Jovanović',
-        's1',
-        'sv1',
-        at(3, 16, 30),
-        BookingStatus.upcoming,
-      ),
-      mk(
-        UserStore.uid,
-        'Ana Jovanović',
-        's2',
-        'sv5',
-        at(-21, 12, 0),
-        BookingStatus.completed,
-      ),
-      mk(
-        UserStore.uid,
-        'Ana Jovanović',
-        's3',
-        'sv7',
-        at(-40, 11, 0),
-        BookingStatus.completed,
-      ),
-      mk(
-        UserStore.uid,
-        'Ana Jovanović',
-        's4',
-        'sv9',
-        at(-10, 10, 0),
-        BookingStatus.cancelled,
-      ),
-      // Termini kod radnje vlasnika (s1)
-      mk(
-        'u_jelena',
-        'Jelena Marković',
-        's1',
-        'sv1',
-        at(0, 9, 0),
-        BookingStatus.upcoming,
-      ),
-      mk(
-        'u_nikola',
-        'Nikola Savić',
-        's1',
-        'sv3',
-        at(0, 10, 30),
-        BookingStatus.pending,
-      ),
-      mk(
-        'u_ivana',
-        'Ivana Ilić',
-        's1',
-        'sv2',
-        at(0, 13, 0),
-        BookingStatus.upcoming,
-      ),
-      mk(
-        'u_petar',
-        'Petar Đorđević',
-        's1',
-        'sv4',
-        at(1, 11, 0),
-        BookingStatus.pending,
-      ),
-      mk(
-        'u_milica',
-        'Milica Jovanović',
-        's1',
-        'sv1',
-        at(-2, 15, 0),
-        BookingStatus.completed,
-      ),
-    ]);
   }
 }

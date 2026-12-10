@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "161350638557",
+    "project_id": "zanat-24489",
+    "storage_bucket": "zanat-24489.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:161350638557:android:e50e447d82b927b3ab3434",
+        "android_client_info": {
+          "package_name": "com.example.zanat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJzSLw12O3xCypbgpSxqg2wcXR2_CJcyo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

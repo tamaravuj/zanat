@@ -1,3 +1,6 @@
+import 'package:zanat/services/catalog_store.dart';
+import 'package:zanat/services/review_store.dart';
+
 import '../models/review.dart';
 import '../models/service_item.dart';
 import '../models/shop.dart';
@@ -25,7 +28,7 @@ class MockData {
     }
   }
 
-  static const List<Shop> shops = [
+  static const List<Shop> seedShops = [
     Shop(
       id: 's1',
       name: 'Atelje Mara',
@@ -124,7 +127,7 @@ class MockData {
     ),
   ];
 
-  static const List<ServiceItem> services = [
+  static const List<ServiceItem> seedServices = [
     ServiceItem(
       id: 'sv1',
       shopId: 's1',
@@ -225,7 +228,7 @@ class MockData {
     ),
   ];
 
-  static final List<Review> reviews = [
+  static final List<Review> seedReviews = [
     Review(
       id: 'r1',
       shopId: 's1',
@@ -246,14 +249,18 @@ class MockData {
     ),
   ];
 
-  static List<Shop> byCategory(ShopCategory c) =>
-      shops.where((s) => s.category == c).toList();
+  // ---- Živi podaci dolaze iz Firestore-a preko CatalogStore-a ----
+  // (isto ime klase zadržavamo da ne menjamo ostale ekrane)
+  static List<Shop> get shops => CatalogStore.instance.shops;
 
-  static Shop shopById(String id) => shops.firstWhere((s) => s.id == id);
+  static List<Shop> byCategory(ShopCategory c) =>
+      CatalogStore.instance.byCategory(c);
+
+  static Shop shopById(String id) => CatalogStore.instance.shopById(id);
 
   static List<ServiceItem> servicesFor(String shopId) =>
-      services.where((s) => s.shopId == shopId).toList();
+      CatalogStore.instance.servicesFor(shopId);
 
   static List<Review> reviewsFor(String shopId) =>
-      reviews.where((r) => r.shopId == shopId).toList();
+      ReviewStore.instance.forShop(shopId);
 }

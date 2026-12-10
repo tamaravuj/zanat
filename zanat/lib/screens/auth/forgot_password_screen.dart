@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/dialogs.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/auth_layout.dart';
 import '../../widgets/primary_button.dart';
@@ -14,6 +16,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -21,13 +24,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    // TODO(commit 16): AuthService.sendPasswordReset(email)
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Link za novu lozinku je poslat.')),
-    );
-    Navigator.pop(context);
+    FocusScope.of(context).unfocus();
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.sendPasswordReset(_email.text.trim());
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Ako nalog postoji, poslali smo link za novu lozinku.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      await showErrorDialog(context, AuthService.friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -51,9 +67,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             const SizedBox(height: 25),
             PrimaryButton(
-              label: 'Pošalji link',
-              icon: Icons.arrow_forward,
-              onPressed: _submit,
+              label: _isLoading ? 'Slanje...' : 'Pošalji link',
+              icon: _isLoading ? null : Icons.arrow_forward,
+              onPressed: _isLoading ? null : _submit,
             ),
           ],
         ),

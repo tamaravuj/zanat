@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/dialogs.dart';
 import '../../navigation/app_routes.dart';
+import '../../services/app_session.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/auth_layout.dart';
 import '../../widgets/primary_button.dart';
@@ -17,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -25,10 +29,21 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    // TODO(commit 16): AuthService.signIn(email, password)
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.shell, (_) => false);
+    FocusScope.of(context).unfocus();
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.signIn(_email.text.trim(), _password.text.trim());
+      await AppSession.start();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.shell, (_) => false);
+    } catch (e) {
+      if (!mounted) return;
+      await showErrorDialog(context, AuthService.friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -96,9 +111,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 8),
             PrimaryButton(
-              label: 'Prijavi se',
-              icon: Icons.arrow_forward,
-              onPressed: _submit,
+              label: _isLoading ? 'Prijavljivanje...' : 'Prijavi se',
+              icon: _isLoading ? null : Icons.arrow_forward,
+              onPressed: _isLoading ? null : _submit,
             ),
           ],
         ),

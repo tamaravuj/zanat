@@ -62,6 +62,7 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
+// ignore: unused_element
 class _Placeholder extends StatelessWidget {
   final String title;
   const _Placeholder(this.title);
