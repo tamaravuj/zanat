@@ -5,6 +5,7 @@ import '../core/theme/app_colors.dart';
 import '../models/search_filters.dart';
 import '../navigation/app_routes.dart';
 import '../services/mock_data.dart';
+import 'shop_map_screen.dart';
 import '../widgets/shop_card.dart';
 
 class SearchResultsScreen extends StatelessWidget {
@@ -18,6 +19,18 @@ class SearchResultsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(filters.category?.label ?? 'Rezultati pretrage'),
+        actions: [
+          if (results.any((s) => s.hasLocation))
+            IconButton(
+              tooltip: 'Prikaži na mapi',
+              icon: const Icon(Icons.map_outlined),
+              onPressed: () => Navigator.pushNamed(
+                context,
+                AppRoutes.shopMap,
+                arguments: ShopMapArgs(results),
+              ),
+            ),
+        ],
       ),
       body: results.isEmpty
           ? const Center(

@@ -11,6 +11,7 @@ class AppRoutes {
   static const String searchResults = '/search-results';
   static const String shopDetails = '/shop-details';
   static const String shopReviews = '/shop-reviews';
+  static const String shopMap = '/shop-map';
   static const String booking = '/booking';
   static const String bookingConfirmation = '/booking-confirmation';
   static const String bookingDetails = '/booking-details';

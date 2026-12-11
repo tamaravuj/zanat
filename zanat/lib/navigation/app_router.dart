@@ -1,3 +1,5 @@
+import '../screens/shop_map_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:zanat/screens/admin_screen.dart';
 import 'package:zanat/screens/edit_profile_screen.dart';
@@ -105,6 +107,9 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const OwnerHoursScreen());
       case AppRoutes.admin:
         return MaterialPageRoute(builder: (_) => const AdminScreen());
+      case AppRoutes.shopMap:
+        final args = settings.arguments as ShopMapArgs;
+        return MaterialPageRoute(builder: (_) => ShopMapScreen(args: args));
       default:
         return MaterialPageRoute(
           builder: (_) =>

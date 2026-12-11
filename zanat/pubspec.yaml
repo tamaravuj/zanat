@@ -39,6 +39,11 @@ dependencies:
   firebase_core: ^4.4.0
   firebase_auth: ^6.1.4
   cloud_firestore: ^6.1.2
+    # Mapa (OpenStreetMap, ne traži API ključ) i slike
+  flutter_map: ^8.2.0
+  latlong2: ^0.9.1
+  url_launcher: ^6.3.1
+  image_picker: ^1.1.2
   
 
 

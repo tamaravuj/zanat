@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/shop_map_preview.dart';
+import '../screens/shop_map_screen.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/shop.dart';
@@ -18,6 +20,11 @@ class ShopDetailsScreen extends StatelessWidget {
 
   void _book(BuildContext context) =>
       Navigator.pushNamed(context, AppRoutes.booking, arguments: shop);
+  void _openMap(BuildContext context) => Navigator.pushNamed(
+    context,
+    AppRoutes.shopMap,
+    arguments: ShopMapArgs([shop], focusId: shop.id),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -87,10 +94,19 @@ class ShopDetailsScreen extends StatelessWidget {
                         icon: Icons.place_outlined,
                         title: shop.address,
                         subtitle: '${formatDistance(shop.distanceKm)} od tebe',
-                        onTap: () {
-                          // Po želji: otvori mapu ili kopiraj adresu
-                        },
+                        onTap: shop.hasLocation
+                            ? () => _openMap(context)
+                            : null,
                       ),
+                      if (shop.hasLocation) ...[
+                        const SizedBox(height: 12),
+                        ShopMapPreview(
+                          shop: shop,
+                          onTap: () => _openMap(context),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+
                       _InfoLine(
                         icon: Icons.access_time,
                         title: 'Radno vreme',

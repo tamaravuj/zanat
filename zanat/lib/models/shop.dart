@@ -35,6 +35,21 @@ extension ShopCategoryX on ShopCategory {
   }
 }
 
+/// Približne koordinate demo radnji (Beograd). Koriste se kao rezerva
+/// kada radnja u bazi još nema polja lat/lng.
+class ShopLocations {
+  ShopLocations._();
+
+  static const Map<String, (double, double)> byId = {
+    's1': (44.8033, 20.4770), // Njegoševa, Vračar
+    's2': (44.8200, 20.4560), // Dobračina, Dorćol
+    's3': (44.8176, 20.4573), // Knez Mihailova, Stari grad
+    's4': (44.8018, 20.4850), // Bulevar kralja Aleksandra, Zvezdara
+    's5': (44.8105, 20.4165), // Novi Beograd
+    's6': (44.8147, 20.4640), // Takovska, Palilula
+  };
+}
+
 class Shop {
   final String id;
   final String name;
@@ -51,6 +66,11 @@ class Shop {
   final double rating;
   final int reviewCount;
 
+  /// Sirove koordinate iz baze (mogu biti null). Za prikaz koristi
+  /// [latitude] i [longitude].
+  final double? lat;
+  final double? lng;
+
   const Shop({
     required this.id,
     required this.name,
@@ -66,7 +86,14 @@ class Shop {
     this.distanceKm = 0,
     this.rating = 0,
     this.reviewCount = 0,
+    this.lat,
+    this.lng,
   });
+
+  /// Koordinate iz baze, a ako ih nema, rezervne za demo radnje.
+  double? get latitude => lat ?? ShopLocations.byId[id]?.$1;
+  double? get longitude => lng ?? ShopLocations.byId[id]?.$2;
+  bool get hasLocation => latitude != null && longitude != null;
 
   Map<String, dynamic> toMap() => {
     'name': name,
@@ -82,6 +109,8 @@ class Shop {
     'distanceKm': distanceKm,
     'rating': rating,
     'reviewCount': reviewCount,
+    if (latitude != null) 'lat': latitude,
+    if (longitude != null) 'lng': longitude,
   };
 
   factory Shop.fromMap(String id, Map<String, dynamic> map) => Shop(
@@ -102,5 +131,7 @@ class Shop {
     distanceKm: (map['distanceKm'] ?? 0).toDouble(),
     rating: (map['rating'] ?? 0).toDouble(),
     reviewCount: map['reviewCount'] ?? 0,
+    lat: (map['lat'] as num?)?.toDouble(),
+    lng: (map['lng'] as num?)?.toDouble(),
   );
 }
