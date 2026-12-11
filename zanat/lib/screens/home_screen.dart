@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:zanat/core/utils/formatters.dart';
+
+import '../widgets/user_avatar.dart';
+
 import 'package:zanat/services/user_store.dart';
 
 import '../core/theme/app_colors.dart';
@@ -72,16 +74,10 @@ class HomeScreen extends StatelessWidget {
                   ),
                   GestureDetector(
                     onTap: () => onTabSelected(4),
-                    child: CircleAvatar(
+                    child: UserAvatar(
+                      name: UserStore.instance.fullName,
+                      bytes: UserStore.instance.photoBytes,
                       radius: 23,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        initials(UserStore.instance.fullName),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                   ),
                 ],

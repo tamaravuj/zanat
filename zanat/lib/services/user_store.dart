@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -25,6 +27,10 @@ class UserStore extends ChangeNotifier {
   bool pushEnabled = true;
   bool bookingReminders = true;
   bool newsAndOffers = false;
+
+  /// Profilna slika: base64 u dokumentu korisnika + dekodovani bajtovi (keš).
+  String photoBase64 = '';
+  Uint8List? photoBytes;
 
   bool get isOwner => role == UserRole.owner && (shopId ?? '').isNotEmpty;
   bool get isAdmin => role == UserRole.admin;
@@ -90,6 +96,15 @@ class UserStore extends ChangeNotifier {
     pushEnabled = map['pushEnabled'] ?? true;
     bookingReminders = map['bookingReminders'] ?? true;
     newsAndOffers = map['newsAndOffers'] ?? false;
+    final photo = (map['photoBase64'] ?? '') as String;
+    if (photo != photoBase64) {
+      photoBase64 = photo;
+      try {
+        photoBytes = photo.isEmpty ? null : base64Decode(photo);
+      } catch (_) {
+        photoBytes = null;
+      }
+    }
     FavoritesStore.instance.setFromRemote(u.favoriteShopIds);
     notifyListeners();
   }
@@ -105,6 +120,8 @@ class UserStore extends ChangeNotifier {
     pushEnabled = true;
     bookingReminders = true;
     newsAndOffers = false;
+    photoBase64 = '';
+    photoBytes = null;
     FavoritesStore.instance.clear();
     notifyListeners();
   }
@@ -136,5 +153,25 @@ class UserStore extends ChangeNotifier {
     newsAndOffers = v;
     notifyListeners();
     _update({'newsAndOffers': v});
+  }
+
+  /// Maksimalna veličina slike (Firestore dokument sme do 1 MB).
+  static const int maxPhotoBytes = 600 * 1024;
+
+  /// Čuva sliku u dokumentu korisnika. Vraća false ako je prevelika.
+  bool setPhoto(Uint8List bytes) {
+    if (bytes.length > maxPhotoBytes) return false;
+    photoBytes = bytes;
+    photoBase64 = base64Encode(bytes);
+    notifyListeners();
+    _update({'photoBase64': photoBase64});
+    return true;
+  }
+
+  void removePhoto() {
+    photoBytes = null;
+    photoBase64 = '';
+    notifyListeners();
+    _update({'photoBase64': ''});
   }
 }

@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import '../services/review_store.dart';
 import '../services/user_store.dart';
 import '../widgets/menu_tile.dart';
+import '../widgets/user_avatar.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -67,16 +68,14 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Column(
                 children: [
-                  CircleAvatar(
-                    radius: 39,
-                    backgroundColor: AppColors.primary,
-                    child: Text(
-                      initials(u.fullName),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  GestureDetector(
+                    onTap: () =>
+                        Navigator.pushNamed(context, AppRoutes.editProfile),
+                    child: UserAvatar(
+                      name: u.fullName,
+                      bytes: u.photoBytes,
+                      radius: 39,
+                      fontSize: 21,
                     ),
                   ),
                   const SizedBox(height: 13),
