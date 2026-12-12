@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../models/review.dart';
 
-/// Recenzije iz kolekcije reviews (uživo). Pri dodavanju ažurira i ocenu radnje.
+/// Recenzije iz kolekcije reviews (uživo).
+/// Ocena i broj recenzija radnje računaju se iz ove liste (vidi CatalogStore).
 class ReviewStore extends ChangeNotifier {
   ReviewStore._();
   static final ReviewStore instance = ReviewStore._();
@@ -78,30 +79,13 @@ class ReviewStore extends ChangeNotifier {
     _reviews.add(review);
     if (bookingId != null) _reviewedBookings.add(bookingId);
     notifyListeners();
-    _push(review, bookingId).catchError((Object e) {
-      debugPrint('Upis recenzije nije uspeo: $e');
-    });
-  }
-
-  Future<void> _push(Review r, String? bookingId) async {
-    final reviewRef = _db.collection('reviews').doc(r.id);
-    final shopRef = _db.collection('shops').doc(r.shopId);
-    // Transakcija: upis recenzije i preračun proseka radnje atomično.
-    await _db.runTransaction((tx) async {
-      final shopSnap = await tx.get(shopRef);
-      tx.set(reviewRef, {...r.toMap(), 'bookingId': bookingId ?? ''});
-      if (shopSnap.exists) {
-        final data = shopSnap.data()!;
-        final count = ((data['reviewCount'] ?? 0) as num).toInt();
-        final rating = ((data['rating'] ?? 0) as num).toDouble();
-        final newCount = count + 1;
-        final newRating = (rating * count + r.rating) / newCount;
-        tx.update(shopRef, {
-          'reviewCount': newCount,
-          'rating': double.parse(newRating.toStringAsFixed(1)),
+    _db
+        .collection('reviews')
+        .doc(review.id)
+        .set({...review.toMap(), 'bookingId': bookingId ?? ''})
+        .catchError((Object e) {
+          debugPrint('Upis recenzije nije uspeo: $e');
         });
-      }
-    });
   }
 
   void remove(String id) {

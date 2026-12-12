@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/category_ui.dart';
 import '../models/shop.dart';
+import '../core/utils/formatters.dart';
 
 /// Velika kartica sa slikom (ekran kategorija).
 class CategoryCard extends StatelessWidget {
@@ -150,7 +151,7 @@ class CategoryTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$count u blizini',
+                  '$count ${pluralize(count, 'radnja', 'radnje', 'radnji')}',
                   style: const TextStyle(
                     fontSize: 9,
                     color: AppColors.textSecondary,

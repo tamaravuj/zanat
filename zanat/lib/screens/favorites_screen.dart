@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../navigation/app_routes.dart';
+import '../services/catalog_store.dart';
 import '../services/favorites_store.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/shop_card.dart';
@@ -16,7 +17,10 @@ class FavoritesScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Omiljene radnje')),
       body: ListenableBuilder(
-        listenable: FavoritesStore.instance,
+        listenable: Listenable.merge([
+          FavoritesStore.instance,
+          CatalogStore.instance,
+        ]),
         builder: (context, _) {
           final shops = FavoritesStore.instance.shops;
           if (shops.isEmpty) {

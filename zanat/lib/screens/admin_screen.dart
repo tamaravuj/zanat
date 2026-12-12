@@ -64,7 +64,10 @@ class _AdminScreenState extends State<AdminScreen> {
 
   Widget _overview() {
     final shops = MockData.shops;
-    final avg = shops.fold<double>(0, (s, e) => s + e.rating) / shops.length;
+    final rated = shops.where((s) => s.reviewCount > 0).toList();
+    final avg = rated.isEmpty
+        ? 0.0
+        : rated.fold<double>(0, (s, e) => s + e.rating) / rated.length;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -87,7 +90,11 @@ class _AdminScreenState extends State<AdminScreen> {
               '${BookingStore.instance.all.length}',
               'Rezervacija',
             ),
-            _stat(Icons.star_border, formatRating(avg), 'Prosečna ocena'),
+            _stat(
+              Icons.star_border,
+              rated.isEmpty ? '–' : formatRating(avg),
+              'Prosečna ocena',
+            ),
           ],
         ),
       ],

@@ -87,7 +87,10 @@ class ShopCard extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              RatingBadge(value: shop.rating),
+              RatingBadge(
+                value: shop.rating,
+                suffix: shop.reviewCount > 0 ? '(${shop.reviewCount})' : null,
+              ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -98,7 +101,7 @@ class ShopCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 3),
                   Text(
-                    '${shop.district} · ${formatDistance(shop.distanceKm)}',
+                    shop.district,
                     style: const TextStyle(
                       fontSize: 10,
                       color: AppColors.textSecondary,
@@ -115,7 +118,9 @@ class ShopCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'od ${formatPrice(shop.priceFrom)}',
+                shop.priceFrom > 0
+                    ? 'od ${formatPrice(shop.priceFrom)}'
+                    : 'Cena na upit',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,

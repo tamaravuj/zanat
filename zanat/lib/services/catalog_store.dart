@@ -6,10 +6,15 @@ import 'package:flutter/foundation.dart';
 import '../models/day_schedule.dart';
 import '../models/service_item.dart';
 import '../models/shop.dart';
+import 'review_store.dart';
 
 /// Radnje, usluge i radno vreme iz Firestore-a (kolekcije shops i services).
+/// Ocena, broj recenzija i najniža cena se računaju iz stvarnih podataka.
 class CatalogStore extends ChangeNotifier {
-  CatalogStore._();
+  CatalogStore._() {
+    // Kad se recenzije promene, preračunaj ocene radnji.
+    ReviewStore.instance.addListener(_rebuild);
+  }
   static final CatalogStore instance = CatalogStore._();
 
   // Rezerva da UI ne pukne ako radnja ne postoji.
@@ -29,7 +34,8 @@ class CatalogStore extends ChangeNotifier {
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
-  List<Shop> _shops = [];
+  List<Shop> _raw = []; // onako kako su u bazi
+  List<Shop> _shops = []; // sa izračunatim vrednostima
   List<ServiceItem> _services = [];
   final Map<String, List<DaySchedule>> _schedules = {};
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _shopSub;
@@ -37,6 +43,25 @@ class CatalogStore extends ChangeNotifier {
 
   List<Shop> get shops => List.unmodifiable(_shops);
   List<ServiceItem> get services => List.unmodifiable(_services);
+
+  Shop _derive(Shop s) {
+    final reviews = ReviewStore.instance.forShop(s.id);
+    final count = reviews.length;
+    final avg = count == 0
+        ? 0.0
+        : reviews.fold<int>(0, (sum, r) => sum + r.rating) / count;
+    final prices = _services.where((x) => x.shopId == s.id).map((x) => x.price);
+    return s.copyWith(
+      rating: double.parse(avg.toStringAsFixed(1)),
+      reviewCount: count,
+      priceFrom: prices.isEmpty ? 0 : prices.reduce((a, b) => a < b ? a : b),
+    );
+  }
+
+  void _rebuild() {
+    _shops = _raw.map(_derive).toList();
+    notifyListeners();
+  }
 
   /// Resolvuje se kad stignu prvi podaci (da ekrani ne budu prazni).
   Future<void> start() async {
@@ -61,11 +86,11 @@ class CatalogStore extends ChangeNotifier {
                 debugPrint('Preskačem lošu radnju ${d.id}: $e');
               }
             }
-            _shops = shops;
+            _raw = shops;
             _schedules
               ..clear()
               ..addAll(schedules);
-            notifyListeners();
+            _rebuild();
             if (!shopsReady.isCompleted) shopsReady.complete();
           },
           onError: (Object e) {
@@ -88,7 +113,7 @@ class CatalogStore extends ChangeNotifier {
               }
             }
             _services = list;
-            notifyListeners();
+            _rebuild();
             if (!servicesReady.isCompleted) servicesReady.complete();
           },
           onError: (Object e) {
@@ -105,6 +130,7 @@ class CatalogStore extends ChangeNotifier {
     await _serviceSub?.cancel();
     _shopSub = null;
     _serviceSub = null;
+    _raw = [];
     _shops = [];
     _services = [];
     _schedules.clear();

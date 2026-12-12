@@ -8,6 +8,8 @@ import '../../services/owner_store.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/owner_booking_card.dart';
 import '../../widgets/section_title.dart';
+import '../../services/user_store.dart';
+import '../../widgets/user_avatar.dart';
 
 class OwnerDashboardScreen extends StatelessWidget {
   final ValueChanged<int> onTabSelected;
@@ -79,7 +81,11 @@ class OwnerDashboardScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'Dobar dan, ${OwnerStore.instance.ownerName}',
+                            '${DateTime.now().hour < 12
+                                ? 'Dobro jutro'
+                                : DateTime.now().hour < 18
+                                ? 'Dobar dan'
+                                : 'Dobro veče'}, ${OwnerStore.instance.ownerName}',
                             style: const TextStyle(
                               fontSize: 23,
                               fontWeight: FontWeight.w700,
@@ -88,16 +94,10 @@ class OwnerDashboardScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const CircleAvatar(
+                    UserAvatar(
+                      name: UserStore.instance.fullName,
+                      bytes: UserStore.instance.photoBytes,
                       radius: 23,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        'MP',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                   ],
                 ),

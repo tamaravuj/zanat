@@ -95,6 +95,25 @@ class Shop {
   double? get longitude => lng ?? ShopLocations.byId[id]?.$2;
   bool get hasLocation => latitude != null && longitude != null;
 
+  /// Kopija sa izračunatim vrednostima (ocena, broj recenzija, najniža cena).
+  Shop copyWith({double? rating, int? reviewCount, int? priceFrom}) => Shop(
+    id: id,
+    name: name,
+    description: description,
+    address: address,
+    city: city,
+    district: district,
+    category: category,
+    ownerId: ownerId,
+    workingHours: workingHours,
+    imageUrl: imageUrl,
+    priceFrom: priceFrom ?? this.priceFrom,
+    distanceKm: distanceKm,
+    rating: rating ?? this.rating,
+    reviewCount: reviewCount ?? this.reviewCount,
+    lat: lat,
+    lng: lng,
+  );
   Map<String, dynamic> toMap() => {
     'name': name,
     'description': description,

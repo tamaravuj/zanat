@@ -5,11 +5,25 @@ import '../core/utils/formatters.dart';
 
 class RatingBadge extends StatelessWidget {
   final double value;
-  final String? suffix; // npr. "(86 recenzija)"
+  final String? suffix; // npr. "(12)" ili "12 recenzija"
   const RatingBadge({super.key, required this.value, this.suffix});
 
   @override
   Widget build(BuildContext context) {
+    // Radnja bez recenzija nema ocenu.
+    if (value <= 0) {
+      return const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_border, size: 14, color: AppColors.textSecondary),
+          SizedBox(width: 3),
+          Text(
+            'Nema ocena',
+            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

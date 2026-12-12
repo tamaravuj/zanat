@@ -62,7 +62,10 @@ class OnboardingScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 9),
-                          const _CardText('12 radnji', 'u tvojoj blizini'),
+                          const _CardText(
+                            'Proverene radnje',
+                            'na jednom mestu',
+                          ),
                         ],
                       ),
                     ),
@@ -71,20 +74,24 @@ class OnboardingScreen extends StatelessWidget {
                       left: 17,
                       child: _FloatingCard(
                         children: [
-                          const CircleAvatar(
-                            radius: 17,
-                            backgroundColor: Color(0xFFE6EDF3),
-                            child: Text(
-                              'MP',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.secondary,
-                              ),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE2EEE7),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.event_available,
+                              size: 20,
+                              color: AppColors.success,
                             ),
                           ),
                           const SizedBox(width: 9),
-                          const _CardText('Termin potvrđen', 'Danas u 16:30'),
+                          const _CardText(
+                            'Termin potvrđen',
+                            'u manje od minuta',
+                          ),
                           const SizedBox(width: 14),
                           const Icon(
                             Icons.check,

@@ -1,42 +1,59 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/shop_map_preview.dart';
-import '../screens/shop_map_screen.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
+import '../models/day_schedule.dart';
 import '../models/shop.dart';
 import '../navigation/app_routes.dart';
+import '../services/catalog_store.dart';
 import '../services/favorites_store.dart';
-import '../services/owner_store.dart';
 import '../services/review_store.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/review_card.dart';
 import '../widgets/section_title.dart';
+import '../widgets/shop_map_preview.dart';
+import 'shop_map_screen.dart';
 
 class ShopDetailsScreen extends StatelessWidget {
   final Shop shop;
   const ShopDetailsScreen({super.key, required this.shop});
 
-  void _book(BuildContext context) =>
-      Navigator.pushNamed(context, AppRoutes.booking, arguments: shop);
-  void _openMap(BuildContext context) => Navigator.pushNamed(
+  void _book(BuildContext context, Shop s) =>
+      Navigator.pushNamed(context, AppRoutes.booking, arguments: s);
+
+  void _openMap(BuildContext context, Shop s) => Navigator.pushNamed(
     context,
     AppRoutes.shopMap,
-    arguments: ShopMapArgs([shop], focusId: shop.id),
+    arguments: ShopMapArgs([s], focusId: s.id),
   );
 
   @override
   Widget build(BuildContext context) {
-    final services = OwnerStore.instance.servicesFor(shop.id);
+    // Slušamo bazu: ocena, recenzije, usluge i radno vreme se menjaju uživo.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        CatalogStore.instance,
+        ReviewStore.instance,
+      ]),
+      builder: (context, _) =>
+          _content(context, CatalogStore.instance.findShop(shop.id) ?? shop),
+    );
+  }
+
+  Widget _content(BuildContext context, Shop shop) {
+    final services = CatalogStore.instance.servicesFor(shop.id);
     final reviews = ReviewStore.instance.forShop(shop.id);
+    final schedule = CatalogStore.instance.scheduleFor(shop.id);
+    final now = DateTime.now();
+    final isOpen = DaySchedule.isOpenNow(schedule, now);
     final top = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       bottomNavigationBar: _BookingBar(
         price: shop.priceFrom,
-        onPressed: () => _book(context),
+        onPressed: services.isEmpty ? null : () => _book(context, shop),
       ),
       body: ListView(
         padding: EdgeInsets.zero,
@@ -85,32 +102,54 @@ class ShopDetailsScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 7),
-                      RatingBadge(
-                        value: shop.rating,
-                        suffix: '${shop.reviewCount} recenzija',
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          RatingBadge(
+                            value: shop.rating,
+                            suffix: shop.reviewCount > 0
+                                ? '(${shop.reviewCount} ${pluralize(shop.reviewCount, 'recenzija', 'recenzije', 'recenzija')})'
+                                : null,
+                          ),
+                          Flexible(
+                            child: Text(
+                              DaySchedule.openStatus(schedule, now),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: isOpen
+                                    ? AppColors.success
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 14),
                       _InfoLine(
                         icon: Icons.place_outlined,
                         title: shop.address,
-                        subtitle: '${formatDistance(shop.distanceKm)} od tebe',
+                        subtitle: [
+                          shop.district,
+                          shop.city,
+                        ].where((e) => e.isNotEmpty).join(', '),
                         onTap: shop.hasLocation
-                            ? () => _openMap(context)
+                            ? () => _openMap(context, shop)
                             : null,
                       ),
                       if (shop.hasLocation) ...[
                         const SizedBox(height: 12),
                         ShopMapPreview(
                           shop: shop,
-                          onTap: () => _openMap(context),
+                          onTap: () => _openMap(context, shop),
                         ),
                         const SizedBox(height: 4),
                       ],
-
                       _InfoLine(
                         icon: Icons.access_time,
                         title: 'Radno vreme',
-                        subtitle: shop.workingHours,
+                        subtitle: DaySchedule.summary(schedule),
                       ),
                       const SectionTitle(title: 'O nama'),
                       Text(
@@ -121,11 +160,7 @@ class ShopDetailsScreen extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                      SectionTitle(
-                        title: 'Usluge',
-                        action: 'Pogledaj sve',
-                        onAction: () => _book(context),
-                      ),
+                      const SectionTitle(title: 'Usluge'),
                       if (services.isEmpty)
                         const Text(
                           'Trenutno nema unetih usluga.',
@@ -135,7 +170,7 @@ class ShopDetailsScreen extends StatelessWidget {
                           ),
                         )
                       else
-                        for (final s in services.take(2))
+                        for (final s in services)
                           Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(13),
@@ -184,7 +219,9 @@ class ShopDetailsScreen extends StatelessWidget {
                           ),
                       SectionTitle(
                         title: 'Recenzije',
-                        action: 'Sve (${shop.reviewCount})',
+                        action: reviews.isEmpty
+                            ? null
+                            : 'Sve (${reviews.length})',
                         onAction: () => Navigator.pushNamed(
                           context,
                           AppRoutes.shopReviews,
@@ -324,7 +361,7 @@ class _InfoLine extends StatelessWidget {
 
 class _BookingBar extends StatelessWidget {
   final int price;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   const _BookingBar({required this.price, required this.onPressed});
 
   @override
@@ -351,16 +388,16 @@ class _BookingBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Cena od',
-                    style: TextStyle(
+                  Text(
+                    price > 0 ? 'Cena od' : 'Cena',
+                    style: const TextStyle(
                       fontSize: 9,
                       color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    formatPrice(price),
+                    price > 0 ? formatPrice(price) : 'Na upit',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
