@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/category_ui.dart';
@@ -17,14 +18,6 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  static const _users = [
-    ('Ana Jovanović', 'ana.jovanovic@email.com', 'Korisnik'),
-    ('Marija Petrović', 'marija@atelje-mara.rs', 'Vlasnik'),
-    ('Jelena Marković', 'jelena@email.com', 'Korisnik'),
-    ('Nikola Savić', 'nikola@email.com', 'Korisnik'),
-  ];
-
-  final Set<String> _blocked = {};
   final Set<String> _inactiveShops = {};
 
   @override
@@ -62,12 +55,16 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  // PREGLED ADMIN PANELA
+
   Widget _overview() {
     final shops = MockData.shops;
     final rated = shops.where((s) => s.reviewCount > 0).toList();
+
     final avg = rated.isEmpty
         ? 0.0
         : rated.fold<double>(0, (s, e) => s + e.rating) / rated.length;
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -79,7 +76,16 @@ class _AdminScreenState extends State<AdminScreen> {
           crossAxisSpacing: 12,
           childAspectRatio: 1.5,
           children: [
-            _stat(Icons.people_outline, '${_users.length}', 'Korisnika'),
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .snapshots(),
+              builder: (context, snapshot) {
+                final broj = snapshot.data?.docs.length ?? 0;
+
+                return _stat(Icons.people_outline, '$broj', 'Korisnika');
+              },
+            ),
             _stat(
               Icons.work_outline,
               '${shops.length - _inactiveShops.length}',
@@ -100,6 +106,8 @@ class _AdminScreenState extends State<AdminScreen> {
       ],
     );
   }
+
+  // STATISTIKA
 
   Widget _stat(IconData icon, String value, String label) {
     return Container(
@@ -129,57 +137,101 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  // KORISNICI - DIREKTNO IZ FIRESTORE BAZE
+
   Widget _usersTab() {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        for (final u in _users)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: SwitchListTile(
-              title: Text(
-                u.$1,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Text('Greška pri učitavanju korisnika: ${snapshot.error}'),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final users = snapshot.data?.docs ?? [];
+
+        if (users.isEmpty) {
+          return const Center(
+            child: Text('Trenutno nema registrovanih korisnika.'),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(20),
+          itemCount: users.length,
+          itemBuilder: (context, index) {
+            final doc = users[index];
+            final data = doc.data();
+
+            final ime = (data['fullName'] as String?) ?? 'Nepoznato ime';
+
+            final email = (data['email'] as String?) ?? 'Nema email adrese';
+
+            final telefon = (data['phone'] as String?) ?? '';
+
+            final role = (data['role'] as String?) ?? 'user';
+
+            String uloga;
+
+            if (role == 'admin') {
+              uloga = 'Administrator';
+            } else if (role == 'owner') {
+              uloga = 'Vlasnik';
+            } else {
+              uloga = 'Korisnik';
+            }
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
               ),
-              subtitle: Text(
-                '${u.$2} · ${u.$3}',
-                style: const TextStyle(fontSize: 10),
-              ),
-              secondary: CircleAvatar(
-                backgroundColor: const Color(0xFFE6EDF3),
-                child: Text(
-                  initials(u.$1),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.secondary,
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFE6EDF3),
+                  child: Text(
+                    initials(ime),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.secondary,
+                    ),
                   ),
                 ),
+                title: Text(
+                  ime,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    '$email\n$uloga${telefon.isNotEmpty ? ' · $telefon' : ''}',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ),
+                isThreeLine: true,
+                trailing: const Icon(
+                  Icons.verified_user_outlined,
+                  color: AppColors.secondary,
+                ),
               ),
-              activeColor: AppColors.secondary,
-              value: !_blocked.contains(u.$2),
-              onChanged: (v) => setState(() {
-                v ? _blocked.remove(u.$2) : _blocked.add(u.$2);
-              }),
-            ),
-          ),
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Text(
-            'Isključen prekidač znači blokiran nalog.',
-            style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
-          ),
-        ),
-      ],
+            );
+          },
+        );
+      },
     );
   }
+
+  // RADNJE
 
   Widget _shopsTab() {
     return ListView(
@@ -236,8 +288,11 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  // KATEGORIJE
+
   Widget _categoriesTab() {
     final total = MockData.shops.length;
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -288,7 +343,9 @@ class _AdminScreenState extends State<AdminScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
-                          value: MockData.byCategory(c).length / total,
+                          value: total == 0
+                              ? 0
+                              : MockData.byCategory(c).length / total,
                           minHeight: 5,
                           color: AppColors.secondary,
                           backgroundColor: const Color(0xFFEDF0F2),
@@ -304,20 +361,25 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  // RECENZIJE
+
   Widget _reviewsTab() {
     return ListenableBuilder(
       listenable: ReviewStore.instance,
       builder: (context, _) {
         final reviews = ReviewStore.instance.all.reversed.toList();
+
         if (reviews.isEmpty) {
           return const Center(child: Text('Nema recenzija.'));
         }
+
         return ListView.separated(
           padding: const EdgeInsets.all(20),
           itemCount: reviews.length,
           separatorBuilder: (_, __) => const SizedBox(height: 14),
           itemBuilder: (context, i) {
             final r = reviews[i];
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
