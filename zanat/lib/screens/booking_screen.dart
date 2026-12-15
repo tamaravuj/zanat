@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/category_ui.dart';
 import '../core/utils/formatters.dart';
+import '../models/booking.dart';
 import '../models/service_item.dart';
 import '../models/shop.dart';
 import '../navigation/app_routes.dart';
 import '../services/booking_store.dart';
 import '../services/owner_store.dart';
+import '../services/payment_service.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/time_slot_chip.dart';
 
@@ -27,6 +29,8 @@ class _BookingScreenState extends State<BookingScreen> {
   DateTime? _date;
   DateTime? _time;
   final _note = TextEditingController();
+  PaymentMethod _payMethod = PaymentMethod.inStore;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -53,13 +57,107 @@ class _BookingScreenState extends State<BookingScreen> {
 
   void _next() => setState(() => _step++);
 
-  void _confirm() {
-    final booking = BookingStore.instance.create(
-      shop: widget.shop,
-      service: _service!,
-      dateTime: _time!,
-      note: _note.text.trim(),
-    );
+  // ---------- Potvrda termina i plaćanje ----------
+  Future<void> _confirm() async {
+    if (_busy) return;
+
+    setState(() => _busy = true);
+
+    debugPrint('========================================');
+    debugPrint('BOOKING 1: Započeta potvrda rezervacije');
+    debugPrint('BOOKING: Radnja: ${widget.shop.name}');
+    debugPrint('BOOKING: Usluga: ${_service?.name}');
+    debugPrint('BOOKING: Način plaćanja: $_payMethod');
+    debugPrint('========================================');
+
+    // 1. Prvo čuvamo termin u Firestore bazi.
+    // Termin se čuva pre pokretanja online plaćanja.
+    final Booking booking;
+
+    try {
+      debugPrint('BOOKING 2: Upisivanje termina u Firestore...');
+
+      booking = await BookingStore.instance.create(
+        shop: widget.shop,
+        service: _service!,
+        dateTime: _time!,
+        note: _note.text.trim(),
+        paymentMethod: _payMethod,
+      );
+
+      debugPrint('BOOKING 3: Termin je uspešno sačuvan!');
+      debugPrint('BOOKING ID: ${booking.id}');
+    } catch (e, stackTrace) {
+      debugPrint('BOOKING GREŠKA: Termin nije sačuvan!');
+      debugPrint('BOOKING GREŠKA DETALJI: $e');
+      debugPrint('BOOKING STACK TRACE: $stackTrace');
+
+      if (!mounted) return;
+
+      setState(() => _busy = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Termin nije sačuvan. Proveri internet i pokušaj ponovo.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    // 2. Ako je izabrano online plaćanje, pokrećemo Stripe.
+    // Ako je izabrano plaćanje u radnji, ovaj deo se preskače.
+    if (_payMethod == PaymentMethod.online) {
+      debugPrint('========================================');
+      debugPrint('BOOKING 4: Pokretanje Stripe plaćanja...');
+      debugPrint('BOOKING: Šaljem booking ID: ${booking.id}');
+      debugPrint('========================================');
+
+      try {
+        final outcome = await PaymentService.instance.payBooking(booking.id);
+
+        debugPrint('BOOKING 5: Stripe proces je završen.');
+        debugPrint('BOOKING: Rezultat: ${outcome.result}');
+        debugPrint('BOOKING: Poruka: ${outcome.message}');
+        debugPrint('BOOKING: Da li je plaćeno: ${outcome.isPaid}');
+
+        if (!mounted) return;
+
+        if (!outcome.isPaid) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(outcome.message)));
+        }
+      } catch (e, stackTrace) {
+        debugPrint('BOOKING STRIPE GREŠKA: $e');
+        debugPrint('BOOKING STRIPE STACK TRACE: $stackTrace');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Došlo je do greške prilikom plaćanja. '
+              'Termin je sačuvan i možeš pokušati ponovo.',
+            ),
+          ),
+        );
+      }
+    } else {
+      debugPrint('BOOKING 4: Izabrano je plaćanje u radnji.');
+      debugPrint('BOOKING: Stripe se ne pokreće.');
+    }
+
+    // 3. Završavamo proces i prelazimo na potvrdu rezervacije.
+    if (!mounted) return;
+
+    debugPrint('BOOKING 6: Prelazak na ekran potvrde.');
+    debugPrint('BOOKING ID: ${booking.id}');
+    debugPrint('========================================');
+
+    setState(() => _busy = false);
+
     Navigator.pushReplacementNamed(
       context,
       AppRoutes.bookingConfirmation,
@@ -83,16 +181,16 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _step == 0,
+      canPop: _step == 0 && !_busy,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _step--);
+        if (!didPop && !_busy) setState(() => _step--);
       },
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Zakaži termin'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: _back,
+            onPressed: _busy ? null : _back,
           ),
         ),
         bottomNavigationBar: _footer(),
@@ -208,7 +306,7 @@ class _BookingScreenState extends State<BookingScreen> {
               selected: _service?.id == s.id,
               onTap: () => setState(() {
                 _service = s;
-                _time = null; // trajanje se menja, vreme se bira ponovo
+                _time = null;
               }),
             ),
           ),
@@ -326,6 +424,7 @@ class _BookingScreenState extends State<BookingScreen> {
         !day.isAfter(last) &&
         BookingStore.instance.isDayBookable(widget.shop.id, day);
     final selected = _date != null && isSameDay(_date!, day);
+
     return Padding(
       padding: const EdgeInsets.all(2),
       child: InkWell(
@@ -366,6 +465,7 @@ class _BookingScreenState extends State<BookingScreen> {
       _service!,
       _date!,
     );
+
     final morning = slots.where((s) => s.time.hour < 12).toList();
     final afternoon = slots.where((s) => s.time.hour >= 12).toList();
     final anyFree = slots.any((s) => s.available);
@@ -392,6 +492,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Widget _slotSection(String title, List<TimeSlot> slots) {
     if (slots.isEmpty) return const SizedBox.shrink();
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 25),
       child: Column(
@@ -427,6 +528,7 @@ class _BookingScreenState extends State<BookingScreen> {
   // ---------- Korak 4: pregled ----------
   Widget _stepReview() {
     final shop = widget.shop;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -533,15 +635,39 @@ class _BookingScreenState extends State<BookingScreen> {
             hintText: 'Dodaj posebnu napomenu...',
           ),
         ),
+        const SizedBox(height: 22),
+        const Text(
+          'Način plaćanja',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        _PayOption(
+          icon: Icons.credit_card,
+          title: 'Plati online',
+          subtitle:
+              'Karticom odmah, preko Stripe-a. Termin se vodi kao plaćen.',
+          selected: _payMethod == PaymentMethod.online,
+          onTap: () => setState(() => _payMethod = PaymentMethod.online),
+        ),
+        const SizedBox(height: 8),
+        _PayOption(
+          icon: Icons.storefront_outlined,
+          title: 'Plati u radnji',
+          subtitle: 'Plaćaš pri dolasku. Radnja beleži naplatu.',
+          selected: _payMethod == PaymentMethod.inStore,
+          onTap: () => setState(() => _payMethod = PaymentMethod.inStore),
+        ),
         const SizedBox(height: 18),
         const Divider(color: Color(0xFFDFE0DD)),
         const SizedBox(height: 6),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Ukupno za plaćanje u radnji',
-              style: TextStyle(fontSize: 12),
+            Text(
+              _payMethod == PaymentMethod.online
+                  ? 'Ukupno za plaćanje online'
+                  : 'Ukupno za plaćanje u radnji',
+              style: const TextStyle(fontSize: 12),
             ),
             Text(
               formatPrice(_service!.price),
@@ -602,6 +728,7 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget _footer() {
     String? label;
     String? value;
+
     switch (_step) {
       case 0:
         label = 'Ukupno';
@@ -633,7 +760,17 @@ class _BookingScreenState extends State<BookingScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 13, 20, 13),
           child: _step == 3
-              ? PrimaryButton(label: 'Potvrdi termin', onPressed: _confirm)
+              ? PrimaryButton(
+                  label: _busy
+                      ? 'Sačekaj...'
+                      : _payMethod == PaymentMethod.online
+                      ? 'Potvrdi i plati ${formatPrice(_service!.price)}'
+                      : 'Potvrdi termin',
+                  icon: _payMethod == PaymentMethod.online && !_busy
+                      ? Icons.lock_outline
+                      : null,
+                  onPressed: _busy ? null : _confirm,
+                )
               : Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -676,6 +813,7 @@ class _ServiceTile extends StatelessWidget {
   final ServiceItem service;
   final bool selected;
   final VoidCallback onTap;
+
   const _ServiceTile({
     required this.service,
     required this.selected,
@@ -743,6 +881,78 @@ class _ServiceTile extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PayOption extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _PayOption({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(15),
+        side: BorderSide(
+          color: selected ? AppColors.secondary : Colors.transparent,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: selected ? AppColors.secondary : const Color(0xFFAAB4BC),
+              ),
+              const SizedBox(width: 11),
+              Icon(icon, color: AppColors.secondary),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        height: 1.4,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

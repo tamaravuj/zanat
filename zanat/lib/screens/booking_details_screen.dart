@@ -8,7 +8,9 @@ import '../models/booking.dart';
 import '../navigation/app_routes.dart';
 import '../services/booking_store.dart';
 import '../services/mock_data.dart';
+import '../services/payment_service.dart';
 import '../services/review_store.dart';
+import '../widgets/payment_badge.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/review_sheet.dart';
 import '../widgets/status_badge.dart';
@@ -23,7 +25,8 @@ class BookingDetailsScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Otkazati termin?'),
         content: Text(
-          '${b.shopName} · ${formatDateShort(b.dateTime)} u ${formatTime(b.dateTime)}',
+          '${b.shopName} · ${formatDateShort(b.dateTime)} u ${formatTime(b.dateTime)}'
+          '${b.isPaid && b.paymentMethod == PaymentMethod.online ? '\n\nTermin je plaćen online. Povraćaj novca dogovaraš direktno sa radnjom.' : ''}',
         ),
         actions: [
           TextButton(
@@ -58,6 +61,23 @@ class BookingDetailsScreen extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Detalji termina su kopirani.')),
     );
+  }
+
+  Future<void> _payNow(BuildContext context, Booking b) async {
+    // Dok traje plaćanje, blokiramo ekran (PaymentSheet je nativni prozor iznad).
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    final outcome = await PaymentService.instance.payBooking(b.id);
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop(); // zatvara indikator
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(outcome.message)));
   }
 
   @override
@@ -137,6 +157,8 @@ class BookingDetailsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 5),
+                  PaymentBadge(b),
+                  const SizedBox(height: 8),
                   Text(
                     heroText,
                     style: const TextStyle(
@@ -229,10 +251,13 @@ class BookingDetailsScreen extends StatelessWidget {
                       'Trajanje',
                       '${b.durationMinutes} minuta',
                     ),
+                    _row(Icons.payments_outlined, 'Cena', formatPrice(b.price)),
                     _row(
-                      Icons.payments_outlined,
-                      'Cena (plaća se u radnji)',
-                      formatPrice(b.price),
+                      b.isPaid ? Icons.verified_outlined : Icons.schedule,
+                      'Plaćanje',
+                      b.isPaid && b.paidAt != null
+                          ? '${b.paymentDescription} · ${formatDateShort(b.paidAt!)}'
+                          : b.paymentDescription,
                     ),
                     _row(
                       Icons.confirmation_number_outlined,
@@ -245,6 +270,23 @@ class BookingDetailsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              if (b.awaitsOnlinePayment) ...[
+                PrimaryButton(
+                  label: 'Plati online ${formatPrice(b.price)}',
+                  icon: Icons.lock_outline,
+                  onPressed: () => _payNow(context, b),
+                ),
+                const SizedBox(height: 4),
+                PrimaryButton(
+                  label: 'Platiću u radnji',
+                  variant: AppButtonVariant.ghost,
+                  onPressed: () => BookingStore.instance.setPaymentMethod(
+                    b.id,
+                    PaymentMethod.inStore,
+                  ),
+                ),
+                const SizedBox(height: 9),
+              ],
               if (b.isActive) ...[
                 PrimaryButton(
                   label: 'Kopiraj detalje',

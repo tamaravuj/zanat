@@ -13,6 +13,7 @@ import '../../widgets/user_avatar.dart';
 
 class OwnerDashboardScreen extends StatelessWidget {
   final ValueChanged<int> onTabSelected;
+
   const OwnerDashboardScreen({super.key, required this.onTabSelected});
 
   @override
@@ -26,15 +27,19 @@ class OwnerDashboardScreen extends StatelessWidget {
           ]),
           builder: (context, _) {
             final now = DateTime.now();
+
             final all = BookingStore.instance.forShop(OwnerStore.ownerShopId);
+
             final valid = all
                 .where((b) => b.status != BookingStatus.cancelled)
                 .toList();
+
             final today =
                 all
                     .where((b) => b.isActive && isSameDay(b.dateTime, now))
                     .toList()
                   ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+
             final month = valid
                 .where(
                   (b) =>
@@ -42,11 +47,18 @@ class OwnerDashboardScreen extends StatelessWidget {
                       b.dateTime.month == now.month,
                 )
                 .toList();
+
             final revenue = month.fold<int>(0, (s, b) => s + b.price);
+            final collected = month
+                .where((b) => b.isPaid)
+                .fold<int>(0, (s, b) => s + b.price);
+            final unpaidCount = month.where((b) => !b.isPaid).length;
+
             final next = today.where((b) => b.dateTime.isAfter(now)).toList();
 
             final weekStart = dateOnly(now)
                 .subtract(Duration(days: now.weekday - 1));
+
             final counts = [
               for (var i = 0; i < 7; i++)
                 valid
@@ -58,6 +70,7 @@ class OwnerDashboardScreen extends StatelessWidget {
                     )
                     .length,
             ];
+
             final maxCount = counts.fold<int>(1, (m, c) => c > m ? c : m);
 
             return ListView(
@@ -101,7 +114,9 @@ class OwnerDashboardScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+
                 const SizedBox(height: 7),
+
                 Text(
                   formatDateLong(now),
                   style: const TextStyle(
@@ -109,7 +124,9 @@ class OwnerDashboardScreen extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
+
                 const SizedBox(height: 20),
+
                 Row(
                   children: [
                     Expanded(
@@ -117,7 +134,9 @@ class OwnerDashboardScreen extends StatelessWidget {
                         icon: Icons.calendar_month_outlined,
                         value: '${month.length}',
                         label: 'Rezervacije ovog meseca',
-                        note: formatPrice(revenue),
+                        note:
+                            'Naplaćeno ${formatPrice(collected)} od ${formatPrice(revenue)}'
+                            '${unpaidCount > 0 ? ' · čeka naplatu: $unpaidCount' : ''}',
                       ),
                     ),
                     const SizedBox(width: 11),
@@ -133,25 +152,30 @@ class OwnerDashboardScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+
                 SectionTitle(
                   title: 'Današnji termini',
                   action: 'Vidi sve',
                   onAction: () => onTabSelected(2),
                 ),
+
                 if (today.isEmpty)
                   const SizedBox(
-                    height: 150,
+                    height: 170,
                     child: EmptyState(
                       icon: Icons.event_available_outlined,
                       title: 'Nema termina danas',
                       message: 'Slobodan dan!',
                     ),
                   ),
+
                 for (final b in today) ...[
                   OwnerBookingCard(booking: b),
                   const SizedBox(height: 8),
                 ],
+
                 const SectionTitle(title: 'Aktivnost ove nedelje'),
+
                 Container(
                   padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
@@ -217,6 +241,7 @@ class _StatCard extends StatelessWidget {
   final String value;
   final String label;
   final String note;
+
   const _StatCard({
     required this.icon,
     required this.value,

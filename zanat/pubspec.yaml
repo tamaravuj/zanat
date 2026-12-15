@@ -27,9 +27,11 @@ environment:
 # dependencies can be manually updated by changing the version numbers below to
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
+
 dependencies:
   google_fonts: ^6.2.1
   intl: ^0.19.0
+
   flutter:
     sdk: flutter
 
@@ -39,12 +41,21 @@ dependencies:
   firebase_core: ^4.4.0
   firebase_auth: ^6.1.4
   cloud_firestore: ^6.1.2
-    # Mapa (OpenStreetMap, ne traži API ključ) i slike
+  cloud_functions: ^6.2.0
+
+  # Stripe placanje
+  flutter_stripe: 11.4.0
+
+  # Mapa i slike
   flutter_map: ^8.2.0
   latlong2: ^0.9.1
   url_launcher: ^6.3.1
   image_picker: ^1.1.2
-  
+
+dependency_overrides:
+  stripe_android: 11.4.0
+  stripe_ios: 11.4.0
+  stripe_platform_interface: 11.4.0
 
 
 
@@ -100,3 +111,4 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+

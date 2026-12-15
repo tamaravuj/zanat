@@ -78,12 +78,15 @@ class BookingStore extends ChangeNotifier {
       'ZAN-${pad2(dt.year % 100)}${pad2(dt.month)}${pad2(dt.day)}-'
       '${id.substring(0, 4).toUpperCase()}';
 
-  Booking create({
+  /// Pravi termin. Vraća se tek kad je upis u bazu potvrđen, jer server
+  /// (createStripePayment) mora da vidi termin pre nego što se naplati.
+  Future<Booking> create({
     required Shop shop,
     required ServiceItem service,
     required DateTime dateTime,
     String note = '',
-  }) {
+    PaymentMethod paymentMethod = PaymentMethod.inStore,
+  }) async {
     final ref = _col.doc(); // ID se dobija odmah, bez čekanja na mrežu
     final b = Booking(
       id: ref.id,
@@ -102,13 +105,53 @@ class BookingStore extends ChangeNotifier {
       note: note,
       code: _code(dateTime, ref.id),
       status: BookingStatus.upcoming,
+      paymentMethod: paymentMethod,
+      paymentStatus: PaymentStatus.unpaid,
     );
     _bookings.add(b);
     notifyListeners();
-    ref.set(b.toMap()).catchError((Object e) {
+    try {
+      await ref.set(b.toMap()).timeout(const Duration(seconds: 15));
+    } catch (e) {
       debugPrint('Upis termina nije uspeo: $e');
-    });
+      _bookings.removeWhere((x) => x.id == b.id);
+      notifyListeners();
+      rethrow;
+    }
     return b;
+  }
+
+  /// Korisnik menja način plaćanja dok termin još nije plaćen.
+  void setPaymentMethod(String id, PaymentMethod method) {
+    final i = _bookings.indexWhere((b) => b.id == id);
+    if (i == -1 || _bookings[i].isPaid) return;
+    _bookings[i] = _bookings[i].copyWith(paymentMethod: method);
+    notifyListeners();
+    _col.doc(id).update({'paymentMethod': method.name}).catchError((Object e) {
+      debugPrint('Promena načina plaćanja nije uspela: $e');
+    });
+  }
+
+  /// Vlasnik radnje označava da je korisnik platio u radnji.
+  void markPaidInStore(String id) {
+    final i = _bookings.indexWhere((b) => b.id == id);
+    if (i == -1 || !_bookings[i].canOwnerMarkPaid) return;
+    final now = DateTime.now();
+    _bookings[i] = _bookings[i].copyWith(
+      paymentStatus: PaymentStatus.paid,
+      paidAt: now,
+    );
+    notifyListeners();
+    _col
+        .doc(id)
+        .update({
+          'paymentStatus': PaymentStatus.paid.name,
+          'paymentMethod': PaymentMethod.inStore.name,
+          'paidAt': now.toIso8601String(),
+        })
+        .catchError((Object e) {
+          debugPrint('Označavanje naplate nije uspelo: $e');
+        });
   }
 
   void updateStatus(String id, BookingStatus status) {

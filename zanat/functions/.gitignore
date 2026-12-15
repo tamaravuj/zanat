@@ -1,0 +1,8 @@
+node_modules/
+.secret.local
+.env.local
+*.log
+functions/node_modules/
+functions/.secret.local
+functions/.env.local
+firebase-admin*.json

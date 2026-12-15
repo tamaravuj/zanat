@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/booking.dart';
+import 'payment_badge.dart';
 import 'status_badge.dart';
 
 class AppointmentCard extends StatelessWidget {
@@ -62,7 +63,13 @@ class AppointmentCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        StatusBadge(b.status),
+                        Flexible(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [StatusBadge(b.status), PaymentBadge(b)],
+                          ),
+                        ),
                         Text(
                           formatTime(b.dateTime),
                           style: const TextStyle(

@@ -4,6 +4,8 @@ import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/booking.dart';
 import '../navigation/app_routes.dart';
+import '../services/booking_store.dart';
+import '../widgets/payment_badge.dart';
 import '../widgets/primary_button.dart';
 
 class BookingConfirmationScreen extends StatelessWidget {
@@ -21,7 +23,29 @@ class BookingConfirmationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final b = booking;
+    // Slušamo bazu da bi se oznaka "Plaćeno" pojavila čim stigne webhook.
+    return ListenableBuilder(
+      listenable: BookingStore.instance,
+      builder: (context, _) {
+        final b = BookingStore.instance.byId(booking.id) ?? booking;
+        return _content(context, b);
+      },
+    );
+  }
+
+  String _description(Booking b) {
+    if (b.isPaid) {
+      return b.paymentMethod == PaymentMethod.online
+          ? 'Termin je plaćen online i potvrđen. Možeš ga pratiti i otkazati u sekciji Moji termini.'
+          : 'Termin je plaćen u radnji i potvrđen.';
+    }
+    if (b.paymentMethod == PaymentMethod.online) {
+      return 'Termin je rezervisan, ali online plaćanje nije završeno. Možeš ga platiti u sekciji Moji termini ili u radnji.';
+    }
+    return 'Tvoj termin je potvrđen. Plaćaš u radnji pri dolasku. Možeš ga pratiti i otkazati u sekciji Moji termini.';
+  }
+
+  Widget _content(BuildContext context, Booking b) {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -65,8 +89,10 @@ class BookingConfirmationScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Tvoj termin je potvrđen. Možeš ga pratiti i otkazati u sekciji Moji termini.',
+                PaymentBadge(b),
+                const SizedBox(height: 10),
+                Text(
+                  _description(b),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
